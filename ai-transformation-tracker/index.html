@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Transformation Tracker</title>
+<meta name="claude:search" content="A simple tracker for AI adoption initiatives in an organization. Add initiatives, assign a department, owner, stage (idea, pilot, scaling, live) and impact, then update progress and see overall completion. Similar to a project or roadmap tracker.">
+<style>
+:root{
+  --bg:#f3f6f4;--surface:#ffffff;--ink:#14231e;--muted:#5b6b64;--line:#d5dfda;
+  --accent:#0f6b57;--accent-ink:#ffffff;--idea:#8a6d1f;--pilot:#2b5fa8;--scaling:#7a3f9d;--live:#0f6b57;
+  --danger:#b23a3a;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1714;--surface:#16231f;--ink:#e6f0ec;--muted:#93a69d;--line:#26382f;
+  --accent:#4fd1b0;--accent-ink:#06201a;--idea:#e0be5a;--pilot:#7fb0f0;--scaling:#c796e6;--live:#4fd1b0;--danger:#ef8585;}}
+:root[data-theme="dark"]{
+  --bg:#0e1714;--surface:#16231f;--ink:#e6f0ec;--muted:#93a69d;--line:#26382f;
+  --accent:#4fd1b0;--accent-ink:#06201a;--idea:#e0be5a;--pilot:#7fb0f0;--scaling:#c796e6;--live:#4fd1b0;--danger:#ef8585;}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 48px}
+h1{font:700 clamp(1.6rem,4vw,2.3rem)/1.15 Georgia,"Times New Roman",serif;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat b{display:block;font-size:1.6rem}
+.stat span{color:var(--muted);font-size:.9rem}
+.overall{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:20px}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+form{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:20px}
+form h2{grid-column:1/-1;margin:0;font-size:1.05rem}
+label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted)}
+input,select,button{font:inherit;color:var(--ink)}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600;align-self:end}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:grid;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--c,var(--line));border-radius:10px;padding:12px 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.card h3{margin:0;font-size:1.05rem}
+.meta{color:var(--muted);font-size:.88rem}
+.tag{font-size:.8rem;border:1px solid var(--c,var(--line));color:var(--c,var(--muted));border-radius:999px;padding:1px 9px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.ctl input[type=range]{flex:1 1 160px;padding:0;accent-color:var(--accent)}
+.pct{min-width:3ch;font-variant-numeric:tabular-nums}
+.del{color:var(--danger)}
+.empty{text-align:center;color:var(--muted);padding:28px;border:1px dashed var(--line);border-radius:10px}
+</style>
+</head>
+<body>
+<main>
+  <h1>AI Transformation Tracker</h1>
+  <p class="sub">Track every AI initiative from first idea to live use.</p>
+
+  <section class="stats" id="stats" aria-label="Summary"></section>
+  <section class="overall">
+    <div class="row"><strong>Overall progress</strong><span id="overallPct">0%</span></div>
+    <div class="bar"><i id="overallBar"></i></div>
+  </section>
+
+  <form id="form">
+    <h2>Add an initiative</h2>
+    <label>Name<input id="name" required maxlength="80" placeholder="Support ticket triage"></label>
+    <label>Department<input id="dept" required maxlength="40" placeholder="Customer support"></label>
+    <label>Owner<input id="owner" maxlength="40" placeholder="Priya"></label>
+    <label>Stage
+      <select id="stage"><option>Idea</option><option>Pilot</option><option>Scaling</option><option>Live</option></select>
+    </label>
+    <label>Impact
+      <select id="impact"><option>Low</option><option selected>Medium</option><option>High</option></select>
+    </label>
+    <button class="primary" type="submit">Add initiative</button>
+  </form>
+
+  <div class="filters" id="filters" role="group" aria-label="Filter by stage"></div>
+  <div class="list" id="list"></div>
+</main>
+
+<script>
+const STAGES = ["Idea","Pilot","Scaling","Live"];
+const COLORS = {Idea:"var(--idea)",Pilot:"var(--pilot)",Scaling:"var(--scaling)",Live:"var(--live)"};
+const KEY = "ai-transformation-tracker-v1";
+let items = [], filter = "All";
+
+try { items = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e) { items = []; }
+if (!items.length) {
+  items = [
+    {id:1,name:"Support ticket triage",dept:"Customer support",owner:"Priya",stage:"Pilot",impact:"High",progress:45},
+    {id:2,name:"Invoice data extraction",dept:"Finance",owner:"Arjun",stage:"Live",impact:"Medium",progress:100},
+    {id:3,name:"Internal knowledge assistant",dept:"HR",owner:"Meera",stage:"Idea",impact:"Medium",progress:10}
+  ];
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(items)); }catch(e){} }
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+function render(){
+  const total = items.length;
+  const avg = total ? Math.round(items.reduce((a,b)=>a+b.progress,0)/total) : 0;
+  const live = items.filter(i=>i.stage==="Live").length;
+  const high = items.filter(i=>i.impact==="High").length;
+  $("stats").innerHTML =
+    [["Initiatives",total],["Live",live],["High impact",high],["Departments",new Set(items.map(i=>i.dept.toLowerCase())).size]]
+    .map(([l,v])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+  $("overallPct").textContent = avg + "%";
+  $("overallBar").style.width = avg + "%";
+
+  $("filters").innerHTML = ["All",...STAGES].map(s =>
+    `<button data-f="${s}" aria-pressed="${filter===s}">${s}${s==="All"?"":" ("+items.filter(i=>i.stage===s).length+")"}</button>`).join("");
+
+  const shown = items.filter(i => filter==="All" || i.stage===filter);
+  $("list").innerHTML = shown.length ? shown.map(i => `
+    <article class="card" style="--c:${COLORS[i.stage]}">
+      <div class="row">
+        <h3>${esc(i.name)}</h3>
+        <span class="tag">${i.stage}</span>
+      </div>
+      <div class="meta">${esc(i.dept)} &bull; Owner: ${esc(i.owner||"Unassigned")} &bull; ${i.impact} impact</div>
+      <div class="ctl">
+        <select data-stage="${i.id}" aria-label="Stage for ${esc(i.name)}">
+          ${STAGES.map(s=>`<option ${s===i.stage?"selected":""}>${s}</option>`).join("")}
+        </select>
+        <input type="range" min="0" max="100" step="5" value="${i.progress}" data-prog="${i.id}" aria-label="Progress for ${esc(i.name)}">
+        <span class="pct" id="p${i.id}">${i.progress}%</span>
+        <button class="del" data-del="${i.id}">Delete</button>
+      </div>
+    </article>`).join("")
+    : `<div class="empty">No initiatives here yet. Add one above to start tracking.</div>`;
+}
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  items.unshift({
+    id:Date.now(), name:$("name").value.trim(), dept:$("dept").value.trim(),
+    owner:$("owner").value.trim(), stage:$("stage").value, impact:$("impact").value,
+    progress: {Idea:0,Pilot:25,Scaling:60,Live:100}[$("stage").value]
+  });
+  e.target.reset(); save(); render();
+});
+$("filters").addEventListener("click", e => {
+  const f = e.target.dataset.f; if (f){ filter = f; render(); }
+});
+$("list").addEventListener("click", e => {
+  const id = e.target.dataset.del;
+  if (id){ items = items.filter(i => i.id !== +id); save(); render(); }
+});
+$("list").addEventListener("change", e => {
+  const id = e.target.dataset.stage;
+  if (id){
+    const it = items.find(i => i.id === +id);
+    it.stage = e.target.value;
+    if (it.stage === "Live") it.progress = 100;
+    save(); render();
+  }
+});
+$("list").addEventListener("input", e => {
+  const id = e.target.dataset.prog;
+  if (id){
+    const it = items.find(i => i.id === +id);
+    it.progress = +e.target.value;
+    $("p"+id).textContent = it.progress + "%";
+    save();
+    const avg = Math.round(items.reduce((a,b)=>a+b.progress,0)/items.length);
+    $("overallPct").textContent = avg + "%"; $("overallBar").style.width = avg + "%";
+  }
+});
+render();
+</script>
+</body>
+</html>
